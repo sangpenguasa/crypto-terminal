@@ -87,6 +87,11 @@ vercel.json                 konfigurasi deploy Vercel
 tests/indicators.test.mjs   unit test Node
 ```
 
+## Changelog
+
+- **v1.0.1** (2026-12-11): perbaikan hasil verifikasi live — stream miniTicker kini benar-benar memperbarui watchlist, toast wall anti-spam (persistensi ≥3 dtk + cooldown), watchdog WebSocket direset per koneksi dan memicu REST polling bila aggTrade macet, catatan likuidasi saat mode polling.
+- **v1.0.0** (2026-12-11): rilis awal.
+
 ## Lisensi
 
 MIT — bebas dipakai dan dimodifikasi. Data market milik penyedia masing-masing.

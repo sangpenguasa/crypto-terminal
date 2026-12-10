@@ -92,10 +92,12 @@ async function fetchJsonSafe(url, timeoutMs) {
 }
 
 function toast(title, body) {
+  const box = $('toasts');
+  while (box.children.length >= 4) box.firstChild.remove();
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = '<b>' + esc(title) + '</b>' + esc(body);
-  $('toasts').appendChild(el);
+  box.appendChild(el);
   setTimeout(() => el.remove(), 9000);
   if (state.sound) beep();
   if (window.Notification && Notification.permission === 'granted') {
@@ -627,7 +629,12 @@ function connectWs(kind, url, onMessage) {
   ws.onopen = () => { state.ws.retries = 0; if (kind === 'main') setWsState(true, 'live'); };
   ws.onmessage = ev => {
     let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
-    if (kind === 'main') { state.lastWsMsg = Date.now(); if (state.polling) stopPolling(); }
+    if (kind === 'main') {
+      state.lastWsMsg = Date.now();
+      const payload = msg.data || msg;
+      if (state.polling && payload && payload.e === 'aggTrade') stopPolling();
+    }
+    if (kind === 'whale') state.lastWhaleMsg = Date.now();
     onMessage(msg.data || msg, msg.stream || '');
   };
   ws.onclose = () => {
@@ -643,6 +650,7 @@ function startPolling() {
   if (state.polling || state.provider !== 'binance') return;
   state.polling = true;
   setWsState(true, 'REST polling (WS terblokir)');
+  if (!state.liquidations.length) $('liqFeed').innerHTML = '<div class="muted" style="font-size:12px">Mode REST polling: likuidasi realtime nonaktif (stream forceOrder butuh WebSocket). Panel lain tetap live via REST.</div>';
   toast('WebSocket terblokir jaringan', 'Terminal beralih ke REST polling tiap 3 detik — data tetap live, likuidasi realtime nonaktif di mode ini.');
   const tick = async () => {
     if (!state.polling) return;
@@ -708,10 +716,18 @@ function stopPolling() {
 }
 function wsWatchdog() {
   if (state.provider !== 'binance' || state.polling) return;
-  if (state.lastWsMsg && Date.now() - state.lastWsMsg > 15000) startPolling();
-  else if (!state.lastWsMsg && Date.now() - (state.wsStartedAt || 0) > 15000) startPolling();
+  const now = Date.now();
+  const started = state.wsStartedAt || now;
+  const wsStale = state.lastWsMsg ? now - state.lastWsMsg > 12000 : now - started > 12000;
+  const aggStale = state.lastAggMsg ? now - state.lastAggMsg > 20000 : now - started > 20000;
+  if (wsStale || aggStale) { startPolling(); return; }
+  if (state.lastWhaleMsg && now - state.lastWhaleMsg > 25000) {
+    state.lastWhaleMsg = now;
+    connectWhaleWs();
+  }
 }
 function connectMainWs() {
+  state.lastWsMsg = null; state.lastAggMsg = null; state.wsStartedAt = Date.now();
   if (state.provider === 'bybit') return connectMainWsBybit();
   const s = state.symbol.toLowerCase();
   const streams = [s + '@kline_' + state.tf, s + '@aggTrade', s + '@depth20@100ms', '!miniTicker@arr'];
@@ -771,6 +787,7 @@ function connectMainWsBybit() {
         if (k.confirm) { renderIndicators(); loadHtf(); }
       });
     } else if (msg.topic.startsWith('publicTrade.')) {
+      state.lastAggMsg = Date.now();
       (msg.data || []).forEach(tr => {
         handleAggTrade({ p: tr.p, q: tr.v, m: tr.S === 'Sell', T: tr.T, s: tr.s }, tr.s, state.market, tr.s === state.symbol);
       });
@@ -804,6 +821,7 @@ function connectMainWsBybit() {
   });
 }
 function handleMainMessage(d, stream) {
+  if (Array.isArray(d)) { handleMiniTickers(d); return; }
   if (!d || !d.e) return;
   if (d.e === 'kline') {
     const k = d.k;
@@ -819,6 +837,7 @@ function handleMainMessage(d, stream) {
     updatePairHeader(); checkAlerts(); checkPaper();
     if (k.x) { renderIndicators(); loadHtf(); }
   } else if (d.e === 'aggTrade') {
+    state.lastAggMsg = Date.now();
     handleAggTrade(d, state.symbol, state.market, true);
   } else if (d.e === 'depthUpdate') {
     state.book = { bids: d.b || [], asks: d.a || [] };
@@ -828,10 +847,7 @@ function handleMainMessage(d, stream) {
     $('mFunding').innerHTML = '<span class="' + (state.futures.fundingPct >= 0 ? 'up' : 'down') + '">' + I.fmtPct(state.futures.fundingPct, 4) + '</span>';
     $('mMark').textContent = I.fmtPrice(parseFloat(d.p)) + ' / ' + I.fmtPrice(parseFloat(d.i));
     $('mFundingTime').textContent = timeWib(d.T) + ' WIB';
-  } else if (Array.isArray(d)) {
-    handleMiniTickers(d);
   }
-  if (stream.includes('miniTicker')) handleMiniTickers(d);
 }
 function handleMiniTickers(arr) {
   if (!Array.isArray(arr)) return;
@@ -947,18 +963,28 @@ function renderBook() {
   const wallKey = w => w.side + '@' + w.price;
   const now = Date.now();
   const seen = new Set();
+  state.wallToastAt = state.wallToastAt || {};
   walls.forEach(w => {
     const key = wallKey(w); seen.add(key);
-    if (!state.walls.has(key)) {
-      state.walls.set(key, { firstSeen: now, usd: w.usd });
-      toast('🧱 Wall ' + w.side + ' muncul ' + state.symbol, I.fmtUsd(w.usd) + ' @ ' + I.fmtPrice(w.price) + ' (' + w.ratio.toFixed(1) + '× median)');
+    if (!state.walls.has(key)) state.walls.set(key, { firstSeen: now, usd: w.usd, notified: false });
+    const rec = state.walls.get(key);
+    rec.usd = w.usd;
+    /* Only alert for walls that persist >=3s, max one toast per side per 30s —
+       depth updates arrive every 100ms and raw level churn would spam toasts. */
+    if (!rec.notified && now - rec.firstSeen >= 3000 && now - (state.wallToastAt[w.side] || 0) >= 30000) {
+      rec.notified = true;
+      state.wallToastAt[w.side] = now;
+      toast('🧱 Wall ' + w.side + ' ' + state.symbol, I.fmtUsd(w.usd) + ' @ ' + I.fmtPrice(w.price) + ' (' + w.ratio.toFixed(1) + '× median, bertahan ≥3 dtk)');
     }
   });
   [...state.walls.keys()].forEach(key => {
     if (!seen.has(key)) {
       const w = state.walls.get(key);
       const ageSec = Math.round((now - w.firstSeen) / 1000);
-      if (ageSec >= 10) toast('Wall hilang ' + state.symbol, key + ' · bertahan ' + ageSec + ' dtk · ' + I.fmtUsd(w.usd) + (ageSec < 60 ? ' · cepat hilang, dugaan spoof' : ''));
+      if (w.notified && ageSec >= 10 && now - (state.wallToastAt.gone || 0) >= 30000) {
+        state.wallToastAt.gone = now;
+        toast('Wall hilang ' + state.symbol, key + ' · bertahan ' + ageSec + ' dtk · ' + I.fmtUsd(w.usd) + (ageSec < 60 ? ' · cepat hilang, dugaan spoof' : ''));
+      }
       state.walls.delete(key);
     }
   });
@@ -1062,7 +1088,7 @@ function renderLiquidations() {
     '<div class="feed-item ' + (e.side === 'LONG LIQ' ? 'sell' : 'buy') + '">' +
     '<b class="' + (e.side === 'LONG LIQ' ? 'down' : 'up') + '">' + e.side + ' ' + e.symbol + '</b> <span class="mono">' + I.fmtUsd(e.usd) + ' @ ' + I.fmtPrice(e.price) + '</span>' +
     '<div class="meta">' + timeWib(e.t) + ' WIB · qty ' + e.qty + '</div></div>'
-  ).join('') || '<div class="muted" style="font-size:12px">Menunggu event likuidasi…</div>';
+  ).join('') || '<div class="muted" style="font-size:12px">' + (state.polling ? 'Mode REST polling: likuidasi realtime nonaktif (butuh WebSocket).' : 'Menunggu event likuidasi…') + '</div>';
 }
 
 /* ---------------- position sizer ---------------- */

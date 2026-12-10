@@ -25,3 +25,12 @@ Tanggal uji: 2026-12-11 (WIB), lingkungan: VM Muse (Node v24.22.1).
 - Deploy Vercel dari repo ini (konfigurasi statis `vercel.json`, tanpa build step).
 
 Verifikasi lapis terakhir: deploy di Vercel lalu buka URL-nya — indikator lolos = status feed "live", chart bergerak, whale feed terisi.
+
+## Verifikasi live v1.0.0 (2026-12-11 06:51 WIB, https://crypto-terminal-sz.vercel.app)
+
+Browser live teramati: feed futures "live", 773 pair, chart candlestick + RSI/MACD ter-render, verdict SHORT BIAS −50, funding +0,0069%, OI $5,27B, order book + wall tampil, cross-venue selisih <2 bps. Temuan yang diperbaiki di v1.0.1:
+
+- Payload `!miniTicker@arr` (array) terbuang oleh guard `!d.e` sehingga harga watchlist tidak ter-update dari stream — diperbaiki dengan menangani array lebih dulu.
+- Toast wall spam (17 toast bertumpuk) karena level book berubah tiap 100 ms — kini toast hanya untuk wall bertahan ≥3 detik, maks 1 per sisi per 30 detik, dan tumpukan toast dibatasi 4.
+- Mode SPOT terjebak "reconnecting": watchdog memakai timestamp pesan lama dari sesi futures — kini timestamp direset tiap koneksi baru, ambang watchdog 12 detik, dan polling juga terpicu bila stream aggTrade macet >20 detik (tape/CVD/whale tetap terisi via REST).
+- Panel likuidasi kini menjelaskan status nonaktif saat mode REST polling.
