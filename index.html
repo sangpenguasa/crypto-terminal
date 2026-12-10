@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Terminal SZ — Chart, Whale Detector, Scanner Spot & Futures</title>
+<meta name="description" content="Terminal crypto realtime: chart candlestick, daftar coin spot & futures, pendeteksi whale, likuidasi, funding, order flow, scanner market, dan position sizer.">
+<meta name="theme-color" content="#0a0e17">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">CRYPTO TERMINAL <span>SZ</span><small>WHALE · ORDERFLOW · SCANNER</small></div>
+  <div class="market-toggle" role="tablist" aria-label="Market">
+    <button id="btnFutures" class="active">FUTURES</button>
+    <button id="btnSpot">SPOT</button>
+  </div>
+  <div class="market-toggle" title="Sumber data. Auto = Binance, fallback Bybit bila Binance terblokir">
+    <select id="providerSelect" style="background:transparent;border:0;color:var(--text);font-weight:700;padding:7px 10px">
+      <option value="auto" selected>Auto</option>
+      <option value="binance">Binance</option>
+      <option value="bybit">Bybit</option>
+    </select>
+  </div>
+  <div class="hdr-stats">
+    <div class="hstat"><small>BTC Dominance</small><b id="btcDom">-</b></div>
+    <div class="hstat"><small>Total MCap</small><b id="totalMcap">-</b></div>
+    <div class="hstat"><small>Fear &amp; Greed</small><b id="fng">-</b></div>
+    <div class="hstat"><small>Feed</small><b><span class="status-dot" id="wsDot"></span><span id="wsState">connecting</span></b></div>
+    <div class="hstat"><small>Latency</small><b id="latency">-</b></div>
+    <div class="clock"><div id="clockWib">-</div><div id="clockUtc">-</div></div>
+  </div>
+</header>
+
+<div class="tape"><div class="tape-inner" id="tape">Memuat market…</div></div>
+
+<div class="layout">
+
+  <!-- LEFT: watchlist + scanner -->
+  <div class="col">
+    <section class="panel">
+      <h3>Daftar Coin <span class="sub" id="wlCount">-</span></h3>
+      <div class="wl-controls">
+        <input id="search" type="search" placeholder="Cari coin… ( / )" autocomplete="off">
+        <div class="sort-row">
+          <button class="btn sort-btn active" data-sort="volume">Volume</button>
+          <button class="btn sort-btn" data-sort="gainers">Gainers</button>
+          <button class="btn sort-btn" data-sort="losers">Losers</button>
+          <button class="btn sort-btn" data-sort="volatility">Volatil</button>
+          <button class="btn sort-btn" data-sort="favorites">★ Favorit</button>
+        </div>
+      </div>
+      <div class="wl-list" id="watchlist"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Heatmap Top Volume</h3>
+      <div class="heatmap" id="heatmap"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Scanner Market</h3>
+      <div class="grid2">
+        <div>
+          <div class="muted" style="font-size:11px;margin-bottom:4px">TOP GAINERS 24H</div>
+          <table><tbody id="scanGainers"></tbody></table>
+        </div>
+        <div>
+          <div class="muted" style="font-size:11px;margin-bottom:4px">TOP LOSERS 24H</div>
+          <table><tbody id="scanLosers"></tbody></table>
+        </div>
+      </div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">FUNDING EKSTREM (FUTURES)</div>
+      <table><tbody id="scanFunding"></tbody></table>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">TRENDING (COINGECKO)</div>
+      <div id="trending" class="row"></div>
+    </section>
+  </div>
+
+  <!-- CENTER: chart + verdict + sizer + paper -->
+  <div class="col">
+    <section class="panel">
+      <div class="chart-head">
+        <span class="pair" id="pairName">BTCUSDT</span>
+        <span class="chip" id="marketChip">FUTURES</span>
+        <span class="price" id="lastPrice">-</span>
+        <span id="chg24" class="mono">-</span>
+        <span class="muted mono" id="ohlcLine" style="font-size:11px"></span>
+      </div>
+      <div class="grid4">
+        <div class="statbox"><small>High 24h</small><b id="statHigh">-</b></div>
+        <div class="statbox"><small>Low 24h</small><b id="statLow">-</b></div>
+        <div class="statbox"><small>Volume 24h (USDT)</small><b id="statVol">-</b></div>
+        <div class="statbox"><small>Range 24h</small><b id="statRange">-</b></div>
+      </div>
+      <div class="tf-row" id="tfRow">
+        <button class="btn tf-btn" data-tf="1m">1m</button>
+        <button class="btn tf-btn" data-tf="3m">3m</button>
+        <button class="btn tf-btn" data-tf="5m">5m</button>
+        <button class="btn tf-btn active" data-tf="15m">15m</button>
+        <button class="btn tf-btn" data-tf="1h">1h</button>
+        <button class="btn tf-btn" data-tf="4h">4h</button>
+        <button class="btn tf-btn" data-tf="1d">1d</button>
+        <button class="btn tf-btn" data-tf="1w">1w</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="btnCopySignal">Copy Signal</button>
+        <button class="btn" id="btnAlertPrice">+ Price Alert</button>
+      </div>
+      <div class="ind-toggles">
+        <label><input type="checkbox" id="indEma" checked> EMA 9/21/55/200</label>
+        <label><input type="checkbox" id="indVwap" checked> VWAP</label>
+        <label><input type="checkbox" id="indBb"> Bollinger</label>
+        <label><input type="checkbox" id="indRsi" checked> RSI</label>
+        <label><input type="checkbox" id="indMacd" checked> MACD</label>
+      </div>
+      <div id="chart"></div>
+      <canvas id="chartFallback" class="chart-fallback" width="900" height="420"></canvas>
+      <div id="rsiChart"></div>
+      <div id="macdChart"></div>
+      <div class="legend" id="indLegend">Memuat indikator…</div>
+    </section>
+
+    <section class="panel">
+      <h3>Verdict &amp; Confluence <span class="sub">skor -100 s.d. +100 · edukasi, bukan nasihat finansial</span></h3>
+      <div class="verdict" id="verdict">MENGHITUNG…</div>
+      <div class="gauge"><div class="needle" id="gaugeNeedle" style="left:50%"></div></div>
+      <div class="row" style="justify-content:space-between"><span class="down" style="font-size:11px">SHORT -100</span><b id="scoreVal">0</b><span class="up" style="font-size:11px">+100 LONG</span></div>
+      <ul class="reasons" id="reasons"></ul>
+      <div class="grid2" style="margin-top:10px">
+        <div class="statbox"><small>Trigger Long (close di atas)</small><b id="trigLong">-</b></div>
+        <div class="statbox"><small>Trigger Short (close di bawah)</small><b id="trigShort">-</b></div>
+      </div>
+      <div class="legend" id="verdictNote">Trigger memakai swing 24h + EMA21 4h. Konfirmasi wajib candle tertutup, bukan wick.</div>
+    </section>
+
+    <section class="panel">
+      <h3>Position Sizer <span class="sub">gerbang R1–R4 · size dari risiko</span></h3>
+      <div class="form-grid">
+        <label>Equity ($) <input id="szEquity" type="number" value="1000" min="1"></label>
+        <label>Risiko / trade (%) <input id="szRisk" type="number" value="0.5" step="0.1" min="0.05"></label>
+        <label>Side
+          <select id="szSide"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>
+        </label>
+        <label>Leverage (x) <input id="szLev" type="number" value="10" min="1" max="125"></label>
+        <label>Entry <input id="szEntry" type="number" step="any"></label>
+        <label>Stop Loss <input id="szSl" type="number" step="any"></label>
+        <label>Take Profit <input id="szTp" type="number" step="any"></label>
+        <label>Fee / sisi (%) <input id="szFee" type="number" value="0.05" step="0.01" min="0"></label>
+      </div>
+      <div id="sizerOut" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn gold" id="btnCalc">Hitung</button>
+        <button class="btn" id="btnFillLive">Isi Entry = Harga Live</button>
+        <button class="btn green" id="btnPaperOpen">Buka Paper Trade</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Paper Trading <span class="sub" id="paperEquity">Equity paper $1,000.00</span></h3>
+      <div id="paperPos"></div>
+      <div class="scroll-x" style="margin-top:8px">
+        <table>
+          <thead><tr><th>Waktu</th><th>Pair</th><th>Side</th><th>Entry</th><th>Exit</th><th>R</th><th>PnL</th><th>Alasan</th></tr></thead>
+          <tbody id="paperJournal"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnPaperCsv">Download Jurnal CSV</button>
+        <button class="btn" id="btnPaperReset">Reset Paper</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- RIGHT: whale, book, futures metrics, liquidations -->
+  <div class="col">
+    <section class="panel">
+      <h3>🐋 Whale Detector <span class="sub">live aggTrades</span></h3>
+      <div class="form-grid">
+        <label>Ambang whale (USD)
+          <select id="whaleThreshold">
+            <option value="25000">$25K</option>
+            <option value="50000">$50K</option>
+            <option value="100000" selected>$100K</option>
+            <option value="250000">$250K</option>
+            <option value="500000">$500K</option>
+            <option value="1000000">$1M</option>
+          </select>
+        </label>
+        <label>Suara alert
+          <select id="soundToggle"><option value="off">Mati</option><option value="on">Nyala</option></select>
+        </label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <div class="statbox"><small>Whale Buy 15m</small><b class="up" id="whaleBuy">-</b></div>
+        <div class="statbox"><small>Whale Sell 15m</small><b class="down" id="whaleSell">-</b></div>
+        <div class="statbox"><small>Net Flow</small><b id="whaleNet">-</b></div>
+      </div>
+      <div class="meter" style="margin-top:8px"><div class="fill" id="whaleMeter" style="width:50%"></div></div>
+      <div class="meter-labels"><span>SELL pressure</span><span id="whaleScoreLbl">Flow score 0</span><span>BUY pressure</span></div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">CVD (CUMULATIVE VOLUME DELTA) — PAIR TERPILIH</div>
+      <canvas class="mini" id="cvdCanvas" width="640" height="128"></canvas>
+      <div class="legend" id="cvdLbl">CVD sesi: -</div>
+      <div class="feed" id="whaleFeed" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnWhaleCsv">Download Whale Log CSV</button>
+        <button class="btn" id="btnWhaleClear">Bersihkan</button>
+      </div>
+    </section>
+
+    <section class="panel" id="futuresPanel">
+      <h3>Futures Metrics</h3>
+      <div class="grid2">
+        <div class="statbox"><small>Funding Rate</small><b id="mFunding">-</b></div>
+        <div class="statbox"><small>Next Funding</small><b id="mFundingTime">-</b></div>
+        <div class="statbox"><small>Mark / Index</small><b id="mMark">-</b></div>
+        <div class="statbox"><small>Open Interest</small><b id="mOI">-</b></div>
+        <div class="statbox"><small>OI Change 1h</small><b id="mOIChg">-</b></div>
+        <div class="statbox"><small>Long/Short Ratio</small><b id="mLS">-</b></div>
+        <div class="statbox"><small>Top Trader L/S</small><b id="mTopLS">-</b></div>
+        <div class="statbox"><small>Taker Buy/Sell</small><b id="mTaker">-</b></div>
+      </div>
+      <div class="legend" id="futuresNote">Funding positif = long bayar short. Ekstrem = crowded, rawan squeeze berlawanan.</div>
+    </section>
+
+    <section class="panel">
+      <h3>Order Book &amp; Walls <span class="sub" id="bookSymbol">-</span></h3>
+      <div id="bookAsks"></div>
+      <div class="spread-line" id="spreadLine">spread -</div>
+      <div id="bookBids"></div>
+      <div class="meter" style="margin-top:8px"><div class="fill" id="bookMeter" style="width:50%"></div></div>
+      <div class="meter-labels"><span>ASK</span><span id="bookRatioLbl">Bid 50%</span><span>BID</span></div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">DEPTH CHART</div>
+      <canvas class="mini" id="depthCanvas" width="640" height="128"></canvas>
+      <div class="legend" id="wallNote">Wall = level ≥6× median qty &amp; ≥$250K. Wall bisa ditarik (spoof) — jangan jadikan satu-satunya alasan entry.</div>
+    </section>
+
+    <section class="panel">
+      <h3>Likuidasi Realtime <span class="sub">futures · semua pair</span></h3>
+      <div class="grid3">
+        <div class="statbox"><small>Long Liq 1h</small><b class="down" id="liqLong">-</b></div>
+        <div class="statbox"><small>Short Liq 1h</small><b class="up" id="liqShort">-</b></div>
+        <div class="statbox"><small>Events 1h</small><b id="liqCount">-</b></div>
+      </div>
+      <div class="feed" id="liqFeed" style="margin-top:8px;max-height:260px"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Trades Tape <span class="sub">pair terpilih</span></h3>
+      <div class="feed" id="tapeFeed" style="max-height:260px"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Cross-Venue Check <span class="sub">Binance vs Kraken vs Coinbase</span></h3>
+      <table>
+        <thead><tr><th>Venue</th><th>Harga</th><th>Selisih</th></tr></thead>
+        <tbody id="venueTable"></tbody>
+      </table>
+      <div class="legend">Selisih besar antar-venue = waspada wick palsu di satu venue. Level ekstrem wajib terkonfirmasi ≥2 venue.</div>
+    </section>
+
+    <section class="panel">
+      <h3>Price Alerts</h3>
+      <div id="alertList"></div>
+      <div class="legend">Alert tersimpan di browser ini. Tambah lewat tombol "+ Price Alert" di atas chart.</div>
+    </section>
+  </div>
+</div>
+
+<footer>
+  CRYPTO TERMINAL SZ · Data publik Binance (spot &amp; futures), Kraken, Coinbase, CoinGecko, alternative.me — tanpa API key, tanpa order real.<br>
+  Seluruh analisis bersifat edukasi, bukan nasihat finansial. Harga bergerak cepat — cek ulang level sebelum keputusan apa pun.<br>
+  Shortcut: <b>/</b> cari coin · <b>F</b> ganti spot/futures · <b>1–8</b> timeframe
+</footer>
+
+<div id="toasts"></div>
+
+<script src="assets/indicators.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
