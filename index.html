@@ -114,13 +114,22 @@
         <label><input type="checkbox" id="indEma" checked> EMA 9/21/55/200</label>
         <label><input type="checkbox" id="indVwap" checked> VWAP</label>
         <label><input type="checkbox" id="indBb"> Bollinger</label>
+        <label><input type="checkbox" id="indSupertrend" checked> Supertrend</label>
+        <label><input type="checkbox" id="indIchimoku"> Ichimoku</label>
+        <label><input type="checkbox" id="indLevels" checked> Pivot + Fib</label>
         <label><input type="checkbox" id="indRsi" checked> RSI</label>
         <label><input type="checkbox" id="indMacd" checked> MACD</label>
+        <label><input type="checkbox" id="indAdx" checked> ADX</label>
+        <label><input type="checkbox" id="indStoch"> Stochastic</label>
+        <label><input type="checkbox" id="indObv"> OBV</label>
       </div>
       <div id="chart"></div>
       <canvas id="chartFallback" class="chart-fallback" width="900" height="420"></canvas>
       <div id="rsiChart"></div>
       <div id="macdChart"></div>
+      <div id="adxChart"></div>
+      <div id="stochChart"></div>
+      <div id="obvChart"></div>
       <div class="legend" id="indLegend">Memuat indikator…</div>
     </section>
 
@@ -135,6 +144,38 @@
         <div class="statbox"><small>Trigger Short (close di bawah)</small><b id="trigShort">-</b></div>
       </div>
       <div class="legend" id="verdictNote">Trigger memakai swing 24h + EMA21 4h. Konfirmasi wajib candle tertutup, bukan wick.</div>
+    </section>
+
+    <section class="panel">
+      <h3>🔮 Prediksi Probabilistik <span class="sub">model confluence + ATR · edukasi, bukan jaminan</span></h3>
+      <div class="row">
+        <label style="font-size:12px;color:var(--muted)">Horizon
+          <select id="predHorizon">
+            <option value="60">1 jam</option>
+            <option value="240" selected>4 jam</option>
+            <option value="1440">24 jam</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="predProjection" checked> Garis proyeksi di chart</label>
+        <span style="flex:1"></span>
+        <span class="chip" id="predConfidence">Keyakinan: -</span>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <div class="statbox"><small>Probabilitas Naik</small><b class="up" id="predUp">-</b></div>
+        <div class="statbox"><small>Probabilitas Turun</small><b class="down" id="predDown">-</b></div>
+        <div class="statbox"><small>Ekspektasi Gerak (ATR)</small><b id="predMove">-</b></div>
+      </div>
+      <div class="meter" style="margin-top:8px"><div class="fill" id="predMeter" style="width:50%"></div></div>
+      <div class="meter-labels"><span>TURUN</span><span id="predMid">Target tengah: -</span><span>NAIK</span></div>
+      <div class="scroll-x" style="margin-top:8px">
+        <table>
+          <thead><tr><th>Skenario</th><th>Prob.</th><th>Target</th><th>Invalidasi</th></tr></thead>
+          <tbody id="predScenarios"></tbody>
+        </table>
+      </div>
+      <ul class="reasons" id="predFactors"></ul>
+      <div class="legend" id="predBacktest">Akurasi historis model di pair/timeframe ini: menghitung…</div>
+      <div class="legend">Prediksi = skor confluence (verdict, Supertrend, ADX, Stochastic, OBV, CVD, Ichimoku) diubah jadi probabilitas, rentang gerak diskalakan ATR×√horizon. Ini model statistik sederhana untuk edukasi — pasar bisa bergerak berlawanan kapan pun; wajib konfirmasi candle tertutup dan manajemen risiko sendiri.</div>
     </section>
 
     <section class="panel">
@@ -233,6 +274,8 @@
       <div id="bookBids"></div>
       <div class="meter" style="margin-top:8px"><div class="fill" id="bookMeter" style="width:50%"></div></div>
       <div class="meter-labels"><span>ASK</span><span id="bookRatioLbl">Bid 50%</span><span>BID</span></div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">WALL AKTIF (TANPA POPUP)</div>
+      <div id="wallList" class="legend" style="margin-top:0">Tidak ada wall besar saat ini.</div>
       <div class="muted" style="font-size:11px;margin:10px 0 4px">DEPTH CHART</div>
       <canvas class="mini" id="depthCanvas" width="640" height="128"></canvas>
       <div class="legend" id="wallNote">Wall = level ≥6× median qty &amp; ≥$250K. Wall bisa ditarik (spoof) — jangan jadikan satu-satunya alasan entry.</div>

@@ -128,6 +128,90 @@ test('signal score bearish confluence', () => {
   assert.equal(s.verdict, 'SHORT BIAS');
 });
 
+function trendCandles(n, step) {
+  return Array.from({ length: n }, (_, i) => {
+    const c = 100 + i * step;
+    return { t: 1700000000 + i * 900, o: c - step / 2, h: c + 1, l: c - 1, c, v: 100 + i };
+  });
+}
+
+test('supertrend direction follows trend', () => {
+  const up = I.supertrend(trendCandles(60, 1), 10, 3);
+  assert.equal(up.dir.at(-1), 1);
+  assert.ok(up.line.at(-1) < 160);
+  const down = I.supertrend(trendCandles(60, -0.8), 10, 3);
+  assert.equal(down.dir.at(-1), -1);
+});
+
+test('ichimoku tenkan above kijun in uptrend', () => {
+  const ich = I.ichimoku(trendCandles(80, 1));
+  assert.ok(ich.tenkan.at(-1) > ich.kijun.at(-1));
+  assert.ok(ich.spanA.at(-1) != null && ich.spanB.at(-1) != null);
+});
+
+test('adx strong in clean trend, DI ordering', () => {
+  const a = I.adx(trendCandles(120, 1), 14);
+  assert.ok(a.adx.at(-1) > 25, `adx=${a.adx.at(-1)}`);
+  assert.ok(a.plusDI.at(-1) > a.minusDI.at(-1));
+});
+
+test('stochastic bounds', () => {
+  const s = I.stochastic(trendCandles(60, 1), 14, 3);
+  assert.ok(s.k.at(-1) >= 0 && s.k.at(-1) <= 100);
+  assert.ok(s.k.at(-1) > 80);
+});
+
+test('obv rises with up closes', () => {
+  const o = I.obv(trendCandles(30, 1));
+  assert.ok(o.at(-1) > o[5]);
+});
+
+test('pivots math', () => {
+  const p = I.pivots({ h: 110, l: 90, c: 100 });
+  assert.equal(p.p, 100);
+  assert.equal(p.r1, 110);
+  assert.equal(p.s1, 90);
+  assert.equal(p.r2, 120);
+  assert.equal(p.s2, 80);
+});
+
+test('fib levels', () => {
+  const f = I.fibLevels(200, 100);
+  const mid = f.find(x => x.level === 0.5);
+  assert.equal(mid.price, 150);
+  assert.ok(f.some(x => x.kind === 'extension-up' && x.price > 200));
+});
+
+test('predictMarket bullish probabilities and scenarios sum 100', () => {
+  const p = I.predictMarket({
+    signalScore: 60, supertrendDir: 1, adx: 32, plusDI: 30, minusDI: 10,
+    stochK: 55, obvSlope: 1, cvdSlope: 1, ichimokuAboveCloud: true,
+    price: 100, atr: 2, horizonCandles: 16, resistance: 112, support: 94
+  });
+  assert.ok(p.probUp > 60, `probUp=${p.probUp}`);
+  assert.equal(p.probUp + p.probDown, 100);
+  assert.equal(p.scenarios.reduce((s, x) => s + x.prob, 0), 100);
+  assert.ok(p.expected.high > p.expected.mid && p.expected.mid > p.expected.low);
+  assert.equal(p.confidence, 'TINGGI');
+});
+
+test('predictMarket bearish', () => {
+  const p = I.predictMarket({
+    signalScore: -55, supertrendDir: -1, adx: 30, plusDI: 9, minusDI: 31,
+    stochK: 45, obvSlope: -1, cvdSlope: -1, ichimokuAboveCloud: false,
+    price: 100, atr: 2, horizonCandles: 16, resistance: 108, support: 90
+  });
+  assert.ok(p.probDown > 60);
+  assert.ok(p.expected.mid < 100);
+});
+
+test('backtestDirection beats coin flip on clean trend', () => {
+  const bt = I.backtestDirection(trendCandles(200, 0.7), 4);
+  assert.ok(bt.samples > 100);
+  assert.ok(bt.hitRate > 60, `hit=${bt.hitRate}`);
+  assert.ok(bt.avgReturnPct > 0);
+});
+
 test('formatters', () => {
   assert.equal(I.fmtUsd(1_500_000), '$1.50M');
   assert.equal(I.fmtUsd(-2500), '-$2.5K');

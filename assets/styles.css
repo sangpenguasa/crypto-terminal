@@ -95,6 +95,9 @@ header{
 #chart{height:420px;width:100%}
 #rsiChart{height:90px;width:100%}
 #macdChart{height:90px;width:100%}
+#adxChart{height:90px;width:100%}
+#stochChart{height:90px;width:100%}
+#obvChart{height:90px;width:100%}
 .chart-fallback{display:none;height:420px;width:100%}
 .legend{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:6px;line-height:1.7}
 

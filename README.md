@@ -8,7 +8,7 @@ Terminal crypto realtime satu halaman: chart candlestick, daftar coin **spot & f
 
 ### Chart & daftar coin
 - Toggle **SPOT / FUTURES** (Binance), 150+ pair USDT dengan pencarian, sorting (volume, gainers, losers, volatilitas), favorit ★ tersimpan di browser.
-- Chart candlestick realtime (Lightweight Charts) timeframe 1m–1w, volume, EMA 9/21/55/200, VWAP sesi, Bollinger Bands, pane RSI & MACD yang tersinkron.
+- Chart candlestick realtime (Lightweight Charts) timeframe 1m–1w, volume, EMA 9/21/55/200, VWAP sesi, Bollinger Bands, Supertrend, Ichimoku, Pivot Points + Fibonacci, pane RSI, MACD, ADX, Stochastic, OBV — semua tersinkron.
 - Ticker tape berjalan, heatmap top volume, statistik 24h (high/low/volume/range).
 
 ### 🐋 Whale detector
@@ -21,6 +21,7 @@ Terminal crypto realtime satu halaman: chart candlestick, daftar coin **spot & f
 
 ### Membaca market
 - **Verdict & confluence score** -100..+100: bias EMA 4h, RSI, MACD, whale flow, funding crowded, long/short ratio, OI vs harga, order book — lengkap dengan alasan per poin dan trigger long/short (konfirmasi candle tertutup).
+- **Prediksi probabilistik**: skor confluence + Supertrend + ADX + Stochastic + OBV + CVD + Ichimoku diubah jadi probabilitas naik/turun untuk horizon 1j/4j/24j, 3 skenario dengan target & invalidasi (Pivot R1/S1), rentang gerak ATR×√horizon, garis proyeksi di chart, tingkat keyakinan, dan akurasi historis walk-forward model sederhana pada data pair/timeframe aktif. Model statistik edukasi — bukan jaminan arah.
 - **Futures metrics**: funding rate + jadwal, mark/index, open interest & perubahan 1h, long/short ratio, top trader ratio, taker buy/sell.
 - **Scanner**: top gainers/losers 24h, funding ekstrem, trending CoinGecko.
 - **Cross-venue check**: harga Binance vs Kraken vs Coinbase (selisih bps) untuk memverifikasi wick/level ekstrem.
@@ -89,6 +90,8 @@ tests/indicators.test.mjs   unit test Node
 
 ## Changelog
 
+- **v1.0.3** (2026-12-11): indikator baru — Supertrend, Ichimoku, Pivot Points + Fibonacci, pane ADX/+DI/−DI, Stochastic, OBV; panel **Prediksi Probabilistik**: probabilitas naik/turun, 3 skenario (bullish/range/bearish) dengan target & invalidasi, rentang gerak ATR×√horizon (1j/4j/24j), garis proyeksi di chart, keyakinan model, dan akurasi historis walk-forward model sederhana di pair/timeframe aktif. Edukasi, bukan jaminan.
+- **v1.0.2** (2026-12-11): toast wall BID/ASK dihapus total atas permintaan pengguna — wall kini hanya tampil sebagai penanda 🧱 di order book + daftar "Wall Aktif" sunyi di panel (dengan umur wall), tanpa popup.
 - **v1.0.1** (2026-12-11): perbaikan hasil verifikasi live — stream miniTicker kini benar-benar memperbarui watchlist, toast wall anti-spam (persistensi ≥3 dtk + cooldown), watchdog WebSocket direset per koneksi dan memicu REST polling bila aggTrade macet, catatan likuidasi saat mode polling.
 - **v1.0.0** (2026-12-11): rilis awal.
 

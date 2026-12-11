@@ -65,7 +65,9 @@ const state = {
   ws: { main: null, whale: null, liq: null, retries: 0 },
   timers: []
 };
-let chartRefs = { chart: null, candle: null, volume: null, ema: {}, vwap: null, bb: {}, rsiChart: null, rsi: null, macdChart: null, macd: null, macdSig: null, macdHist: null };
+let chartRefs = { chart: null, candle: null, volume: null, ema: {}, vwap: null, bb: {}, rsiChart: null, rsi: null, macdChart: null, macd: null, macdSig: null, macdHist: null, supertrend: null, ichi: {}, proj: {}, levelLines: [], adxChart: null, adx: null, plusDI: null, minusDI: null, stochChart: null, stochK: null, stochD: null, obvChart: null, obv: null };
+const TF_SECONDS = { '1m': 60, '3m': 180, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800 };
+const TF_MINUTES = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '1h': 60, '4h': 240, '1d': 1440, '1w': 10080 };
 
 /* ---------------- utils ---------------- */
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -360,6 +362,14 @@ function initCharts() {
   ['upper', 'mid', 'lower'].forEach(k => {
     chartRefs.bb[k] = chartRefs.chart.addLineSeries({ color: '#5b6b8c', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
   });
+  chartRefs.supertrend = chartRefs.chart.addLineSeries({ color: '#16c784', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.ichi.tenkan = chartRefs.chart.addLineSeries({ color: '#38bdf8', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.ichi.kijun = chartRefs.chart.addLineSeries({ color: '#ea3943', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.ichi.spanA = chartRefs.chart.addLineSeries({ color: 'rgba(22,199,132,.55)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.ichi.spanB = chartRefs.chart.addLineSeries({ color: 'rgba(234,57,67,.55)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.proj.mid = chartRefs.chart.addLineSeries({ color: '#e8b64c', lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.proj.high = chartRefs.chart.addLineSeries({ color: 'rgba(22,199,132,.6)', lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+  chartRefs.proj.low = chartRefs.chart.addLineSeries({ color: 'rgba(234,57,67,.6)', lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
   chartRefs.rsiChart = L.createChart($('rsiChart'), { ...chartTheme(), height: 90, width: $('rsiChart').clientWidth });
   chartRefs.rsi = chartRefs.rsiChart.addLineSeries({ color: '#38bdf8', lineWidth: 1, priceLineVisible: false });
   chartRefs.rsi.createPriceLine({ price: 70, color: '#ea3943', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
@@ -368,19 +378,29 @@ function initCharts() {
   chartRefs.macdHist = chartRefs.macdChart.addHistogramSeries({ priceLineVisible: false });
   chartRefs.macd = chartRefs.macdChart.addLineSeries({ color: '#38bdf8', lineWidth: 1, priceLineVisible: false });
   chartRefs.macdSig = chartRefs.macdChart.addLineSeries({ color: '#e8b64c', lineWidth: 1, priceLineVisible: false });
+  chartRefs.adxChart = L.createChart($('adxChart'), { ...chartTheme(), height: 90, width: $('adxChart').clientWidth });
+  chartRefs.adx = chartRefs.adxChart.addLineSeries({ color: '#e8b64c', lineWidth: 2, priceLineVisible: false });
+  chartRefs.plusDI = chartRefs.adxChart.addLineSeries({ color: '#16c784', lineWidth: 1, priceLineVisible: false });
+  chartRefs.minusDI = chartRefs.adxChart.addLineSeries({ color: '#ea3943', lineWidth: 1, priceLineVisible: false });
+  chartRefs.adx.createPriceLine({ price: 25, color: '#8b98b8', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  chartRefs.stochChart = L.createChart($('stochChart'), { ...chartTheme(), height: 90, width: $('stochChart').clientWidth });
+  chartRefs.stochK = chartRefs.stochChart.addLineSeries({ color: '#38bdf8', lineWidth: 1, priceLineVisible: false });
+  chartRefs.stochD = chartRefs.stochChart.addLineSeries({ color: '#e8b64c', lineWidth: 1, priceLineVisible: false });
+  chartRefs.stochK.createPriceLine({ price: 80, color: '#ea3943', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  chartRefs.stochK.createPriceLine({ price: 20, color: '#16c784', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  chartRefs.obvChart = L.createChart($('obvChart'), { ...chartTheme(), height: 90, width: $('obvChart').clientWidth });
+  chartRefs.obv = chartRefs.obvChart.addLineSeries({ color: '#9b7bff', lineWidth: 1, priceLineVisible: false });
+  const allCharts = () => [chartRefs.chart, chartRefs.rsiChart, chartRefs.macdChart, chartRefs.adxChart, chartRefs.stochChart, chartRefs.obvChart].filter(Boolean);
   const sync = src => {
     src.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (!range) return;
-      [chartRefs.chart, chartRefs.rsiChart, chartRefs.macdChart].forEach(c => {
-        if (c && c !== src) c.timeScale().setVisibleLogicalRange(range);
-      });
+      allCharts().forEach(c => { if (c !== src) c.timeScale().setVisibleLogicalRange(range); });
     });
   };
-  sync(chartRefs.chart); sync(chartRefs.rsiChart); sync(chartRefs.macdChart);
+  allCharts().forEach(sync);
   window.addEventListener('resize', () => {
-    if (chartRefs.chart) chartRefs.chart.applyOptions({ width: $('chart').clientWidth });
-    if (chartRefs.rsiChart) chartRefs.rsiChart.applyOptions({ width: $('rsiChart').clientWidth });
-    if (chartRefs.macdChart) chartRefs.macdChart.applyOptions({ width: $('macdChart').clientWidth });
+    const map = [[chartRefs.chart, 'chart'], [chartRefs.rsiChart, 'rsiChart'], [chartRefs.macdChart, 'macdChart'], [chartRefs.adxChart, 'adxChart'], [chartRefs.stochChart, 'stochChart'], [chartRefs.obvChart, 'obvChart']];
+    map.forEach(([c, id]) => { if (c) c.applyOptions({ width: $(id).clientWidth }); });
   });
 }
 function toSeries(values, candles) {
@@ -398,7 +418,12 @@ function renderIndicators() {
   const rsi = I.rsi(closes, 14);
   const macd = I.macd(closes);
   const atr = I.atr(cs, 14);
-  state.ind = { ema9, ema21, ema55, ema200, vwap, bb, rsi, macd, atr };
+  const st = I.supertrend(cs, 10, 3);
+  const ichi = I.ichimoku(cs);
+  const adx = I.adx(cs, 14);
+  const stoch = I.stochastic(cs, 14, 3);
+  const obv = I.obv(cs);
+  state.ind = { ema9, ema21, ema55, ema200, vwap, bb, rsi, macd, atr, st, ichi, adx, stoch, obv };
   if (chartRefs.chart) {
     const showEma = $('indEma').checked, showVwap = $('indVwap').checked, showBb = $('indBb').checked;
     chartRefs.ema[9].setData(showEma ? toSeries(ema9, cs) : []);
@@ -415,14 +440,33 @@ function renderIndicators() {
     chartRefs.macd.setData(toSeries(macd.macd, cs));
     chartRefs.macdSig.setData(toSeries(macd.signal, cs));
     chartRefs.macdHist.setData(macd.hist.map((v, i) => v == null ? null : { time: cs[i].t, value: v, color: v >= 0 ? '#16c784' : '#ea3943' }).filter(Boolean));
+    const showSt = $('indSupertrend').checked, showIchi = $('indIchimoku').checked;
+    chartRefs.supertrend.setData(showSt ? st.line.map((v, i) => v == null ? null : { time: cs[i].t, value: v, color: st.dir[i] > 0 ? '#16c784' : '#ea3943' }).filter(Boolean) : []);
+    const shift = 26 * (TF_SECONDS[state.tf] || 900);
+    chartRefs.ichi.tenkan.setData(showIchi ? toSeries(ichi.tenkan, cs) : []);
+    chartRefs.ichi.kijun.setData(showIchi ? toSeries(ichi.kijun, cs) : []);
+    chartRefs.ichi.spanA.setData(showIchi ? ichi.spanA.map((v, i) => v == null ? null : { time: cs[i].t + shift, value: v }).filter(Boolean) : []);
+    chartRefs.ichi.spanB.setData(showIchi ? ichi.spanB.map((v, i) => v == null ? null : { time: cs[i].t + shift, value: v }).filter(Boolean) : []);
+    $('adxChart').style.display = $('indAdx').checked ? '' : 'none';
+    $('stochChart').style.display = $('indStoch').checked ? '' : 'none';
+    $('obvChart').style.display = $('indObv').checked ? '' : 'none';
+    chartRefs.adx.setData(toSeries(adx.adx, cs));
+    chartRefs.plusDI.setData(toSeries(adx.plusDI, cs));
+    chartRefs.minusDI.setData(toSeries(adx.minusDI, cs));
+    chartRefs.stochK.setData(toSeries(stoch.k, cs));
+    chartRefs.stochD.setData(toSeries(stoch.d, cs));
+    chartRefs.obv.setData(toSeries(obv, cs));
+    renderLevels();
   } else {
     drawFallbackChart(cs);
   }
   const last = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
   $('indLegend').innerHTML =
     'EMA9 <b class="cyan">' + I.fmtPrice(last(ema9)) + '</b> · EMA21 <b class="gold">' + I.fmtPrice(last(ema21)) + '</b> · EMA55 <b class="purple">' + I.fmtPrice(last(ema55)) + '</b> · EMA200 <b class="down">' + I.fmtPrice(last(ema200)) + '</b> · VWAP <b class="amber">' + I.fmtPrice(last(vwap)) + '</b><br>' +
-    'RSI14 <b>' + (last(rsi) == null ? '-' : last(rsi).toFixed(1)) + '</b> · MACD hist <b>' + (last(macd.hist) == null ? '-' : last(macd.hist).toFixed(4)) + '</b> · ATR14 <b>' + I.fmtPrice(last(atr)) + '</b> · BB ' + I.fmtPrice(last(bb.lower)) + ' – ' + I.fmtPrice(last(bb.upper));
+    'RSI14 <b>' + (last(rsi) == null ? '-' : last(rsi).toFixed(1)) + '</b> · MACD hist <b>' + (last(macd.hist) == null ? '-' : last(macd.hist).toFixed(4)) + '</b> · ATR14 <b>' + I.fmtPrice(last(atr)) + '</b> · BB ' + I.fmtPrice(last(bb.lower)) + ' – ' + I.fmtPrice(last(bb.upper)) + '<br>' +
+    'Supertrend <b class="' + (last(st.dir) > 0 ? 'up' : 'down') + '">' + (last(st.dir) > 0 ? 'NAIK' : 'TURUN') + ' @ ' + I.fmtPrice(last(st.line)) + '</b> · ADX <b>' + (last(adx.adx) == null ? '-' : last(adx.adx).toFixed(1)) + '</b> (+DI ' + (last(adx.plusDI) == null ? '-' : last(adx.plusDI).toFixed(1)) + ' / −DI ' + (last(adx.minusDI) == null ? '-' : last(adx.minusDI).toFixed(1)) + ') · Stochastic %K <b>' + (last(stoch.k) == null ? '-' : last(stoch.k).toFixed(1)) + '</b>';
   renderVerdict();
+  renderPrediction();
 }
 function drawFallbackChart(cs) {
   const cv = $('chartFallback'); if (!cv) return;
@@ -529,6 +573,103 @@ function renderVerdict() {
   const ema21 = state.htf.ema21;
   $('trigLong').textContent = state.htf.swingHigh != null ? I.fmtPrice(Math.max(state.htf.swingHigh, ema21 || 0)) : '-';
   $('trigShort').textContent = state.htf.swingLow != null ? I.fmtPrice(Math.min(state.htf.swingLow, ema21 || Infinity)) : '-';
+}
+
+/* ---------------- pivot / fib levels ---------------- */
+function computeLevels() {
+  const cs = state.candles;
+  if (!cs.length) return null;
+  const t = state.tickers.get(state.symbol);
+  const prevDay = t ? { h: t.high, l: t.low, c: t.price } : { h: Math.max(...cs.slice(-96).map(c => c.h)), l: Math.min(...cs.slice(-96).map(c => c.l)), c: cs.at(-1).c };
+  const pv = I.pivots(prevDay);
+  const swing = cs.slice(-120);
+  const swingHigh = Math.max(...swing.map(c => c.h));
+  const swingLow = Math.min(...swing.map(c => c.l));
+  const fib = I.fibLevels(swingHigh, swingLow);
+  return { pv, fib, swingHigh, swingLow };
+}
+function renderLevels() {
+  if (!chartRefs.candle) return;
+  chartRefs.levelLines.forEach(l => { try { chartRefs.candle.removePriceLine(l); } catch (e) { /* ignore */ } });
+  chartRefs.levelLines = [];
+  if (!$('indLevels').checked) return;
+  const lv = computeLevels();
+  if (!lv) return;
+  state.levels = lv;
+  const add = (price, color, title) => {
+    chartRefs.levelLines.push(chartRefs.candle.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+  };
+  add(lv.pv.p, '#e8b64c', 'Pivot');
+  add(lv.pv.r1, 'rgba(22,199,132,.7)', 'R1'); add(lv.pv.r2, 'rgba(22,199,132,.45)', 'R2');
+  add(lv.pv.s1, 'rgba(234,57,67,.7)', 'S1'); add(lv.pv.s2, 'rgba(234,57,67,.45)', 'S2');
+  lv.fib.filter(f => f.kind === 'retracement' && [0.382, 0.5, 0.618].includes(f.level))
+    .forEach(f => add(f.price, 'rgba(155,123,255,.55)', 'Fib ' + f.level));
+}
+
+/* ---------------- probabilistic prediction ---------------- */
+function renderPrediction() {
+  if (!state.ind || state.lastPrice == null || !state.verdict) return;
+  const lastVal = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
+  const ind = state.ind;
+  const horizonMin = parseInt($('predHorizon').value, 10);
+  const horizonCandles = Math.max(1, Math.min(96, Math.round(horizonMin / (TF_MINUTES[state.tf] || 15))));
+  const obvArr = ind.obv;
+  const obvSlope = obvArr.length > 20 ? Math.sign(obvArr.at(-1) - obvArr.at(-20)) : 0;
+  const cvdSlope = state.cvdSeries.length > 20 ? Math.sign(state.cvdSeries.at(-1).v - state.cvdSeries.at(-20).v) : Math.sign(state.cvd);
+  const spanA = lastVal(ind.ichi.spanA), spanB = lastVal(ind.ichi.spanB);
+  const cloudTop = (spanA != null && spanB != null) ? Math.max(spanA, spanB) : null;
+  const cloudBottom = (spanA != null && spanB != null) ? Math.min(spanA, spanB) : null;
+  const lv = state.levels || computeLevels();
+  const pred = I.predictMarket({
+    signalScore: state.verdict.score,
+    supertrendDir: lastVal(ind.st.dir),
+    adx: lastVal(ind.adx.adx), plusDI: lastVal(ind.adx.plusDI), minusDI: lastVal(ind.adx.minusDI),
+    stochK: lastVal(ind.stoch.k),
+    obvSlope, cvdSlope,
+    ichimokuAboveCloud: cloudTop != null ? state.lastPrice > cloudTop : null,
+    price: state.lastPrice, atr: lastVal(ind.atr), horizonCandles,
+    resistance: lv ? lv.pv.r1 : state.htf.swingHigh,
+    support: lv ? lv.pv.s1 : state.htf.swingLow
+  });
+  state.prediction = pred;
+  $('predUp').textContent = pred.probUp + '%';
+  $('predDown').textContent = pred.probDown + '%';
+  $('predMove').textContent = '±' + pred.expected.movePct.toFixed(2) + '%';
+  $('predMeter').style.width = pred.probUp + '%';
+  $('predMid').textContent = 'Target tengah: ' + I.fmtPrice(pred.expected.mid) + ' · rentang ' + I.fmtPrice(pred.expected.low) + ' – ' + I.fmtPrice(pred.expected.high);
+  $('predConfidence').textContent = 'Keyakinan: ' + pred.confidence + ' · skor ' + (pred.score >= 0 ? '+' : '') + pred.score;
+  $('predConfidence').style.color = pred.confidence === 'TINGGI' ? 'var(--green)' : pred.confidence === 'SEDANG' ? 'var(--amber)' : 'var(--muted)';
+  $('predScenarios').innerHTML = pred.scenarios.map(s =>
+    '<tr><td>' + esc(s.name) + '</td><td><b>' + s.prob + '%</b></td><td>' + I.fmtPrice(s.target) + '</td><td>' + (s.invalidation == null ? '-' : I.fmtPrice(s.invalidation)) + '</td></tr>'
+  ).join('');
+  $('predFactors').innerHTML = pred.factors.map(f =>
+    '<li><span>' + esc(f.text) + '</span><span class="pts ' + (f.points > 0 ? 'up' : f.points < 0 ? 'down' : 'muted') + '">' + (f.points >= 0 ? '+' : '') + f.points + '</span></li>').join('');
+  const btHorizon = Math.max(1, Math.min(24, horizonCandles));
+  const bt = I.backtestDirection(state.candles, btHorizon);
+  $('predBacktest').innerHTML = bt.samples
+    ? 'Akurasi historis model sederhana (EMA/RSI/MACD) di ' + state.symbol + ' ' + state.tf + ', horizon ' + btHorizon + ' candle: <b>' + bt.hitRate.toFixed(1) + '%</b> dari ' + bt.samples + ' sampel · return rata-rata searah prediksi ' + I.fmtPct(bt.avgReturnPct, 3) + ' (belum termasuk fee; masa lalu tidak menjamin masa depan).'
+    : 'Akurasi historis: data belum cukup.';
+  /* projection lines on chart */
+  if (chartRefs.chart) {
+    const show = $('predProjection').checked;
+    if (!show) { chartRefs.proj.mid.setData([]); chartRefs.proj.high.setData([]); chartRefs.proj.low.setData([]); return; }
+    const lastC = state.candles.at(-1);
+    const step = TF_SECONDS[state.tf] || 900;
+    const steps = Math.min(horizonCandles, 48);
+    const mid = [], high = [], low = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = lastC.t + i * step;
+      const frac = i / steps;
+      const drift = (pred.expected.mid - state.lastPrice) * frac;
+      const band = (pred.expected.high - pred.expected.mid) * Math.sqrt(frac);
+      mid.push({ time: t, value: state.lastPrice + drift });
+      high.push({ time: t, value: state.lastPrice + drift + band });
+      low.push({ time: t, value: state.lastPrice + drift - band });
+    }
+    chartRefs.proj.mid.setData(mid);
+    chartRefs.proj.high.setData(high);
+    chartRefs.proj.low.setData(low);
+  }
 }
 
 /* ---------------- futures metrics & cross-venue ---------------- */
@@ -963,31 +1104,25 @@ function renderBook() {
   const wallKey = w => w.side + '@' + w.price;
   const now = Date.now();
   const seen = new Set();
-  state.wallToastAt = state.wallToastAt || {};
+  /* No wall toasts (user request 2026-12-11: popup wall BID/ASK mengganggu).
+     Walls stay visible as 🧱 rows in the book plus this quiet list with age —
+     a wall that vanishes in seconds reads as possible spoof without popups. */
   walls.forEach(w => {
     const key = wallKey(w); seen.add(key);
-    if (!state.walls.has(key)) state.walls.set(key, { firstSeen: now, usd: w.usd, notified: false });
-    const rec = state.walls.get(key);
-    rec.usd = w.usd;
-    /* Only alert for walls that persist >=3s, max one toast per side per 30s —
-       depth updates arrive every 100ms and raw level churn would spam toasts. */
-    if (!rec.notified && now - rec.firstSeen >= 3000 && now - (state.wallToastAt[w.side] || 0) >= 30000) {
-      rec.notified = true;
-      state.wallToastAt[w.side] = now;
-      toast('🧱 Wall ' + w.side + ' ' + state.symbol, I.fmtUsd(w.usd) + ' @ ' + I.fmtPrice(w.price) + ' (' + w.ratio.toFixed(1) + '× median, bertahan ≥3 dtk)');
-    }
+    if (!state.walls.has(key)) state.walls.set(key, { firstSeen: now, usd: w.usd });
+    state.walls.get(key).usd = w.usd;
   });
-  [...state.walls.keys()].forEach(key => {
-    if (!seen.has(key)) {
-      const w = state.walls.get(key);
-      const ageSec = Math.round((now - w.firstSeen) / 1000);
-      if (w.notified && ageSec >= 10 && now - (state.wallToastAt.gone || 0) >= 30000) {
-        state.wallToastAt.gone = now;
-        toast('Wall hilang ' + state.symbol, key + ' · bertahan ' + ageSec + ' dtk · ' + I.fmtUsd(w.usd) + (ageSec < 60 ? ' · cepat hilang, dugaan spoof' : ''));
-      }
-      state.walls.delete(key);
-    }
-  });
+  [...state.walls.keys()].forEach(key => { if (!seen.has(key)) state.walls.delete(key); });
+  const wallListEl = $('wallList');
+  if (wallListEl) {
+    wallListEl.innerHTML = walls.length
+      ? walls.slice(0, 4).map(w => {
+          const rec = state.walls.get(wallKey(w));
+          const ageSec = rec ? Math.round((now - rec.firstSeen) / 1000) : 0;
+          return '🧱 <b class="' + (w.side === 'BID' ? 'up' : 'down') + '">' + w.side + '</b> ' + I.fmtUsd(w.usd) + ' @ ' + I.fmtPrice(w.price) + ' · ' + w.ratio.toFixed(1) + '× median · ' + ageSec + ' dtk';
+        }).join('<br>')
+      : 'Tidak ada wall besar saat ini.';
+  }
   const wallPrices = new Set(walls.map(w => w.side + w.price));
   const maxUsd = Math.max(...[...bids, ...asks].map(l => parseFloat(l[0]) * parseFloat(l[1])), 1);
   const row = (l, side) => {
@@ -1303,7 +1438,9 @@ function wireControls() {
     state.tf = b.getAttribute('data-tf');
     loadKlines().then(connectMainWs);
   }));
-  ['indEma', 'indVwap', 'indBb', 'indRsi', 'indMacd'].forEach(id => $(id).addEventListener('change', renderIndicators));
+  ['indEma', 'indVwap', 'indBb', 'indRsi', 'indMacd', 'indSupertrend', 'indIchimoku', 'indLevels', 'indAdx', 'indStoch', 'indObv'].forEach(id => $(id).addEventListener('change', renderIndicators));
+  $('predHorizon').addEventListener('change', renderPrediction);
+  $('predProjection').addEventListener('change', renderPrediction);
   $('whaleThreshold').addEventListener('change', e => { state.whaleThreshold = parseInt(e.target.value, 10); renderTapeFeed(); });
   $('soundToggle').addEventListener('change', e => {
     state.sound = e.target.value === 'on';
