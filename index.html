@@ -274,7 +274,11 @@
       <div id="bookBids"></div>
       <div class="meter" style="margin-top:8px"><div class="fill" id="bookMeter" style="width:50%"></div></div>
       <div class="meter-labels"><span>ASK</span><span id="bookRatioLbl">Bid 50%</span><span>BID</span></div>
-      <div class="muted" style="font-size:11px;margin:10px 0 4px">WALL AKTIF (TANPA POPUP)</div>
+      <div class="row" style="margin-top:8px;align-items:center">
+        <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="wallNotifyToggle"> Notifikasi popup Wall</label>
+        <span class="legend" id="wallNotifyStatus" style="margin:0">Popup wall: MATI — wall hanya tampil di daftar bawah.</span>
+      </div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">WALL AKTIF</div>
       <div id="wallList" class="legend" style="margin-top:0">Tidak ada wall besar saat ini.</div>
       <div class="muted" style="font-size:11px;margin:10px 0 4px">DEPTH CHART</div>
       <canvas class="mini" id="depthCanvas" width="640" height="128"></canvas>

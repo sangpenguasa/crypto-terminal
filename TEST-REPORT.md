@@ -1,15 +1,15 @@
 # Test Report — Crypto Terminal SZ
 
-Tanggal uji: 2026-12-11 (WIB), lingkungan: VM Muse (Node v24.22.1).
+Tanggal uji terakhir: 2026-12-12 (WIB), lingkungan: VM Muse (Node v24.22.1).
 
 ## Lapis yang teruji
 
 | Lapis | Cara | Hasil |
 |---|---|---|
-| Unit test indikator & logika | `node --test tests/indicators.test.mjs` | **16/16 PASS** — EMA, RSI, MACD, Bollinger, ATR, VWAP, CVD, klasifikasi whale, deteksi wall, imbalance, whale flow score, position sizer (termasuk R:R net & likuidasi), signal score bullish/bearish, formatter |
+| Unit test indikator & logika | `node --test tests/indicators.test.mjs` | **26/26 PASS** — EMA, RSI, MACD, Bollinger, ATR, VWAP, CVD, klasifikasi whale, deteksi wall, imbalance, whale flow score, position sizer (termasuk R:R net & likuidasi), signal score bullish/bearish, Supertrend, Ichimoku, ADX, Stochastic, OBV, Pivot, Fibonacci, prediksi probabilistik, backtest arah, formatter |
 | Syntax | `node --check assets/app.js assets/indicators.js` | PASS |
-| Konsistensi DOM | script cek silang `id` di index.html vs `$('...')` di app.js | 101 id dipakai, semua ada (1 id dinamis `btnPaperClose` dibuat runtime) |
-| Smoke test DOM (jsdom + mock fetch/WebSocket/chart) | muat index.html + indicators.js + app.js, jalankan init | **PASS** — watchlist ter-render, pair BTCUSDT, harga tampil, verdict + 6 alasan, funding tampil, Fear & Greed tampil, sizer menghasilkan Qty, cross-venue 3 baris, status WS live, 0 window error |
+| Konsistensi DOM | script cek silang `id` di index.html vs `$('...')` di app.js | 124 id sederhana dipakai, semua ada (1 id dinamis `btnPaperClose` dibuat runtime) |
+| Smoke test DOM (jsdom + mock fetch/WebSocket/chart) | muat index.html + indicators.js + app.js, jalankan init | **PASS** — watchlist ter-render, pair BTCUSDT, panel prediksi 3 skenario, toggle Wall default mati, toast wall 0 saat mati, 1 saat dinyalakan manual, terhapus saat dimatikan lagi, Wall Aktif tetap menampilkan ASK, 0 window error |
 | Serve statis lokal | `python3 -m http.server` + curl | `/`, app.js, indicators.js, styles.css, manifest, vercel.json semua HTTP 200 |
 | Endpoint publik dari VM | curl | `data-api.binance.vision` ticker/klines/depth/aggTrades **200**; Kraken 200; Coinbase 200; alternative.me 200; CDN Lightweight Charts 200 |
 
@@ -25,6 +25,19 @@ Tanggal uji: 2026-12-11 (WIB), lingkungan: VM Muse (Node v24.22.1).
 - Deploy Vercel dari repo ini (konfigurasi statis `vercel.json`, tanpa build step).
 
 Verifikasi lapis terakhir: deploy di Vercel lalu buka URL-nya — indikator lolos = status feed "live", chart bergerak, whale feed terisi.
+
+## Verifikasi v1.0.4 — notifikasi Wall nonaktif default (2026-12-12)
+
+Pengguna melaporkan popup "Wall ASK/BID muncul" bertumpuk dan mengganggu pada situs live. Pemeriksaan live menunjukkan situs masih menyajikan build lama (indikator hanya EMA/VWAP/Bollinger/RSI/MACD, tanpa panel prediksi/toggle Wall), sehingga perbaikan v1.0.1–v1.0.3 belum masuk ke deployment Vercel.
+
+Perbaikan v1.0.4 di kode:
+- Toggle **Notifikasi popup Wall** di panel Order Book, **tidak tercentang secara default** dan tersimpan di `localStorage` (`sz_wall_notify`).
+- Fungsi `toast(..., 'wall')` mempunyai guard pusat: bila toggle mati, toast wall tidak dibuat dan tidak memicu suara/notifikasi browser.
+- Saat toggle dimatikan, toast wall yang sedang tampil dibersihkan.
+- Bila pengguna menyalakan toggle manual, alert wall hanya tampil untuk wall bertahan ≥3 detik dengan cooldown 60 detik per sisi/kejadian hilang.
+- Daftar **Wall Aktif** dan penanda 🧱 di order book tetap tampil saat popup mati.
+
+Bukti uji lokal: unit 26/26 PASS; syntax PASS; cek DOM 124/124 id sederhana ada; smoke jsdom PASS dengan assertion khusus toggle Wall. Lapis yang belum terbukti sampai pengguna redeploy: perilaku yang sama pada deployment Vercel live dan WebSocket dari jaringan pengguna.
 
 ## Verifikasi live v1.0.0 (2026-12-11 06:51 WIB, https://crypto-terminal-sz.vercel.app)
 

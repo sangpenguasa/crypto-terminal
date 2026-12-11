@@ -50,7 +50,9 @@ const state = {
   htf: { ema21: null, ema55: null, swingHigh: null, swingLow: null },
   lastPrice: null,
   book: { bids: [], asks: [] },
-  walls: new Map(),        // key side+price -> {firstSeen, usd}
+  walls: new Map(),        // key side+price -> {firstSeen, usd, notified}
+  wallNotify: localStorage.getItem('sz_wall_notify') === '1', // popup wall OFF by default
+  wallToastAt: {},
   whaleEvents: [],         // {t, symbol, side, price, qty, usd, tier, market}
   whaleThreshold: 100000,
   sound: false,
@@ -93,11 +95,14 @@ async function fetchJsonSafe(url, timeoutMs) {
   try { return await fetchJson(url, timeoutMs); } catch (e) { return null; }
 }
 
-function toast(title, body) {
+function toast(title, body, kind) {
+  const toastKind = kind || 'info';
+  if (toastKind === 'wall' && !state.wallNotify) return; // wall popups are opt-in, default off
   const box = $('toasts');
   while (box.children.length >= 4) box.firstChild.remove();
   const el = document.createElement('div');
   el.className = 'toast';
+  el.dataset.kind = toastKind;
   el.innerHTML = '<b>' + esc(title) + '</b>' + esc(body);
   box.appendChild(el);
   setTimeout(() => el.remove(), 9000);
@@ -105,6 +110,17 @@ function toast(title, body) {
   if (window.Notification && Notification.permission === 'granted') {
     try { new Notification(title, { body }); } catch (e) { /* ignore */ }
   }
+}
+function setWallNotify(on) {
+  state.wallNotify = !!on;
+  localStorage.setItem('sz_wall_notify', state.wallNotify ? '1' : '0');
+  const toggle = $('wallNotifyToggle');
+  if (toggle) toggle.checked = state.wallNotify;
+  const status = $('wallNotifyStatus');
+  if (status) status.textContent = state.wallNotify
+    ? 'Popup wall: NYALA (anti-spam ≥3 dtk + cooldown 60 dtk)'
+    : 'Popup wall: MATI — wall hanya tampil di daftar bawah.';
+  if (!state.wallNotify) document.querySelectorAll('.toast[data-kind="wall"]').forEach(el => el.remove());
 }
 function beep() {
   try {
@@ -1104,15 +1120,32 @@ function renderBook() {
   const wallKey = w => w.side + '@' + w.price;
   const now = Date.now();
   const seen = new Set();
-  /* No wall toasts (user request 2026-12-11: popup wall BID/ASK mengganggu).
-     Walls stay visible as 🧱 rows in the book plus this quiet list with age —
-     a wall that vanishes in seconds reads as possible spoof without popups. */
+  /* Wall popup notifications are OFF by default (user request 2026-12-12:
+     popup Wall ASK/BID terlalu mengganggu). The panel toggle can opt in to
+     throttled alerts; either way walls stay visible as 🧱 rows plus this
+     quiet list with age, so a fast-vanishing wall still reads as spoof risk. */
   walls.forEach(w => {
     const key = wallKey(w); seen.add(key);
-    if (!state.walls.has(key)) state.walls.set(key, { firstSeen: now, usd: w.usd });
-    state.walls.get(key).usd = w.usd;
+    if (!state.walls.has(key)) state.walls.set(key, { firstSeen: now, usd: w.usd, notified: false });
+    const rec = state.walls.get(key);
+    rec.usd = w.usd;
+    if (state.wallNotify && !rec.notified && now - rec.firstSeen >= 3000 && now - (state.wallToastAt[w.side] || 0) >= 60000) {
+      rec.notified = true;
+      state.wallToastAt[w.side] = now;
+      toast('🧱 Wall ' + w.side + ' muncul ' + state.symbol, I.fmtUsd(w.usd) + ' @ ' + I.fmtPrice(w.price) + ' (' + w.ratio.toFixed(1) + '× median, bertahan ≥3 dtk)', 'wall');
+    }
   });
-  [...state.walls.keys()].forEach(key => { if (!seen.has(key)) state.walls.delete(key); });
+  [...state.walls.keys()].forEach(key => {
+    if (!seen.has(key)) {
+      const rec = state.walls.get(key);
+      const ageSec = Math.round((now - rec.firstSeen) / 1000);
+      if (state.wallNotify && rec.notified && ageSec >= 10 && now - (state.wallToastAt.gone || 0) >= 60000) {
+        state.wallToastAt.gone = now;
+        toast('Wall hilang ' + state.symbol, key + ' · bertahan ' + ageSec + ' dtk · ' + I.fmtUsd(rec.usd) + (ageSec < 60 ? ' · cepat hilang, dugaan spoof' : ''), 'wall');
+      }
+      state.walls.delete(key);
+    }
+  });
   const wallListEl = $('wallList');
   if (wallListEl) {
     wallListEl.innerHTML = walls.length
@@ -1446,6 +1479,8 @@ function wireControls() {
     state.sound = e.target.value === 'on';
     if (state.sound && window.Notification && Notification.permission === 'default') Notification.requestPermission();
   });
+  $('wallNotifyToggle').addEventListener('change', e => setWallNotify(e.target.checked));
+  setWallNotify(state.wallNotify);
   $('btnCalc').addEventListener('click', runSizer);
   $('btnFillLive').addEventListener('click', () => { if (state.lastPrice != null) { $('szEntry').value = state.lastPrice; runSizer(); } });
   $('btnPaperOpen').addEventListener('click', openPaper);

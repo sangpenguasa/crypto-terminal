@@ -15,7 +15,7 @@ Terminal crypto realtime satu halaman: chart candlestick, daftar coin **spot & f
 - **Large trades realtime** dari stream `aggTrade` untuk 10 pair teratas + pair terpilih, ambang bisa diatur $25K–$1M, tier LARGE / WHALE / MEGA WHALE.
 - **Whale net flow 15 menit** (buy vs sell USD) + flow score -100..+100.
 - **CVD (Cumulative Volume Delta)** pair terpilih dari taker buy/sell.
-- **Order book walls**: level ≥6× median qty & ≥$250K ditandai 🧱, alert saat wall muncul/hilang (dugaan spoof bila hilang <60 detik), depth chart + imbalance bid/ask.
+- **Order book walls**: level ≥6× median qty & ≥$250K ditandai 🧱 dan masuk daftar **Wall Aktif** (dengan umur wall; hilang <60 detik = dugaan spoof), depth chart + imbalance bid/ask. **Popup notifikasi Wall mati secara default** agar tidak mengganggu; bisa dinyalakan lewat toggle **Notifikasi popup Wall** di panel Order Book (anti-spam: wall harus bertahan ≥3 detik, cooldown 60 detik, pilihan tersimpan di browser).
 - **Likuidasi realtime** semua pair futures (`!forceOrder@arr`): total long/short liquidated 1 jam + feed event.
 - Alert toast + suara opsional + notifikasi browser untuk whale besar dan likuidasi ≥$500K. Whale log bisa di-download CSV.
 
@@ -90,6 +90,7 @@ tests/indicators.test.mjs   unit test Node
 
 ## Changelog
 
+- **v1.0.4** (2026-12-12): notifikasi popup Wall dibuat **nonaktif secara default** dan bisa diatur lewat toggle **Notifikasi popup Wall** di panel Order Book (tersimpan di `localStorage`). Saat mati, toast Wall BID/ASK tidak pernah muncul dan popup wall yang sedang tampil dibersihkan; wall tetap terlihat di order book + daftar Wall Aktif. Saat dinyalakan manual, alert wall memakai anti-spam persistensi ≥3 detik + cooldown 60 detik.
 - **v1.0.3** (2026-12-11): indikator baru — Supertrend, Ichimoku, Pivot Points + Fibonacci, pane ADX/+DI/−DI, Stochastic, OBV; panel **Prediksi Probabilistik**: probabilitas naik/turun, 3 skenario (bullish/range/bearish) dengan target & invalidasi, rentang gerak ATR×√horizon (1j/4j/24j), garis proyeksi di chart, keyakinan model, dan akurasi historis walk-forward model sederhana di pair/timeframe aktif. Edukasi, bukan jaminan.
 - **v1.0.2** (2026-12-11): toast wall BID/ASK dihapus total atas permintaan pengguna — wall kini hanya tampil sebagai penanda 🧱 di order book + daftar "Wall Aktif" sunyi di panel (dengan umur wall), tanpa popup.
 - **v1.0.1** (2026-12-11): perbaikan hasil verifikasi live — stream miniTicker kini benar-benar memperbarui watchlist, toast wall anti-spam (persistensi ≥3 dtk + cooldown), watchdog WebSocket direset per koneksi dan memicu REST polling bila aggTrade macet, catatan likuidasi saat mode polling.
